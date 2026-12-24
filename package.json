@@ -1,0 +1,58 @@
+{
+  "name": "typetwice",
+  "version": "0.1.0",
+  "description": "Type it once in English, once through an input method. Finds, proves and fixes Enter handlers that break Korean, Japanese and Chinese typing.",
+  "homepage": "https://github.com/leesm9840/typetwice#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leesm9840/typetwice.git"
+  },
+  "bugs": "https://github.com/leesm9840/typetwice/issues",
+  "type": "module",
+  "bin": {
+    "typetwice": "bin/typetwice.js"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./shim": "./shim/enter-guard.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "shim",
+    "README.md",
+    "README.ko.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "ime",
+    "korean",
+    "hangul",
+    "japanese",
+    "chinese",
+    "isComposing",
+    "enter",
+    "keydown",
+    "i18n",
+    "testing"
+  ],
+  "license": "MIT",
+  "author": "Seungmin Lee",
+  "dependencies": {
+    "typescript": "^5.9.3"
+  },
+  "peerDependencies": {
+    "playwright-core": ">=1.40"
+  },
+  "peerDependenciesMeta": {
+    "playwright-core": {
+      "optional": true
+    }
+  }
+}
