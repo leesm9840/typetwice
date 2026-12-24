@@ -23,7 +23,7 @@ const LANG = {
 };
 const PARENTS = ['com.apple.inputmethod.Korean', 'com.apple.inputmethod.Kotoeri.RomajiTyping', 'com.apple.inputmethod.Kotoeri', 'com.apple.inputmethod.SCIM'];
 const IMPL = ['none', 'keydown', 'composing', 'both', 'snippet', 'keypress', 'form'];
-const BROWSERS = (process.env.BROWSERS ?? 'Google Chrome,Safari,Firefox').split(',');
+const BROWSERS = (process.env.BROWSERS || 'Google Chrome,Safari,Firefox').split(',');
 
 const state = {}; let next = null;
 const server = createServer((q, r) => {
@@ -41,10 +41,15 @@ const open = (app, url) => {
   if (!url) return sh('open', '-a', app);
   if (app === 'Safari') return sh('open', '-a', app, url);
   if (app === 'Firefox') return sh('open', '-na', app, '--args', '-no-remote', '-profile', '/tmp/ff', url);
-  return sh('open', '-na', app, '--args', '--user-data-dir=/tmp/cr-' + app.replace(/\W/g, ''), '--no-first-run', '--no-default-browser-check', '--use-mock-keychain', '--disable-search-engine-choice-screen', url);
+  return sh('open', '-na', app, '--args', '--remote-debugging-port=9222', '--user-data-dir=/tmp/cr-' + app.replace(/\W/g, ''), '--no-first-run', '--no-default-browser-check', '--use-mock-keychain', '--disable-search-engine-choice-screen', url);
 };
 const until = async (test, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (test()) return true; await sleep(80); } return false; };
 const front = () => sh('sh', '-c', 'lsappinfo info -only name $(lsappinfo front)'); let shots = 0; const shot = () => sh('screencapture', '-x', `${out}/shot${++shots}.png`);
+const look = async () => {
+  say(sh('sh', '-c', 'ps -Ao pid,etime,comm | grep -iE "chrome|firefox|safari|UIAgent|SecurityAgent" | grep -v Helper | head -12'));
+  try { say(JSON.stringify((await (await fetch('http://127.0.0.1:9222/json/list')).json()).map((t) => [t.type, t.url, t.title])).slice(0, 600)); } catch (e) { say('no debugging port:', e.message); }
+  if (process.env.PICTURES) { sh('sips', '-Z', '900', '-s', 'format', 'jpeg', '-s', 'formatOptions', '35', `${out}/shot${shots}.png`, '--out', `${out}/s.jpg`); try { console.log(`PICTURE${shots}:` + readFileSync(out + '/s.jpg').toString('base64')); } catch {} }
+};
 const brief = (e) => e[0].startsWith('key') ? `${e[0]}(${e[1]},${e[2]},${e[3]})` : `${e[0]}[${e[4]}]`;
 
 const results = [];
@@ -55,17 +60,18 @@ browser: for (const app of BROWSERS) {
     for (const impl of lang === 'en' ? ['none', 'keydown'] : ['none', ...IMPL.filter((i) => i !== 'none')]) for (let attempt = 0; attempt < 3; attempt++) {
       const run = `${tag}-${lang}-${impl}-${attempt}`, url = `/p/${impl}/${run}`; next = url;
       if (!opened) { say('open:', open(app, 'http://127.0.0.1:8123' + url)); opened = true; } else if (impl === 'none' || attempt) open(app);
-      if (!(await until(() => state[run]?.focused, 15000))) { open(app); if (!(await until(() => state[run]?.focused, 6000))) { shot(); say(run, 'page not focused', JSON.stringify(state[run] ?? null)?.slice(0, 200), front()); if (!Object.keys(state).some((k) => k.startsWith(tag + '-'))) continue browser; continue; } }
+      if (!(await until(() => state[run]?.focused, Object.keys(state).some((k) => k.startsWith(tag + '-')) ? 8000 : 120000))) { open(app); if (!(await until(() => state[run]?.focused, 6000))) { shot(); await look(); say(run, 'page not focused', JSON.stringify(state[run] ?? null)?.slice(0, 200), front()); if (!Object.keys(state).some((k) => k.startsWith(tag + '-'))) continue browser; continue; } }
       await sleep(impl === 'none' ? 1200 : 350);
       keys('press', 70, ...L.text); await sleep(lang === 'ja' ? 700 : 350);
       const before = structuredClone(state[run]); keys('press', 60, 36); await sleep(1100);
       const after = structuredClone(state[run]); const composed = before.log.some((e) => e[0] === 'compositionstart');
-      const ok = lang === 'en' ? before.value === 'hello' : composed;
-      results.push({ os: sh('sw_vers', '-productVersion'), app, ua: after.ua, lang, impl, attempt, ok, before: before.value, sent: after.sent, value: after.value, enter: after.log.slice(before.log.length), typing: impl === 'none' ? before.log : undefined });
-      say(`${run} ${ok ? '' : 'NOT TYPED '}before="${before.value}" sent=${JSON.stringify(after.sent)} left="${after.value}" | ${after.log.slice(before.log.length).filter((e) => !/input$|start$|update$/.test(e[0])).map(brief).join(' ')}`);
+      const ok = lang === 'en' ? before.value === 'hello' : lang === 'ko' ? before.value === '확인해 주세요' : composed;
+      results.push({ os: sh('sw_vers', '-productVersion'), app, ua: after.ua, lang, impl, attempt, ok, composed, before: before.value, sent: after.sent, value: after.value, enter: after.log.slice(before.log.length), typing: impl === 'none' ? before.log : undefined });
+      say(`${run} ${ok ? '' : 'NOT TYPED '}${composed ? '' : 'no composition events '}before="${before.value}" sent=${JSON.stringify(after.sent)} left="${after.value}" | ${after.log.slice(before.log.length).filter((e) => !/input$|start$|update$/.test(e[0])).map(brief).join(' ')}`);
       if (ok) break;
     }
   }
+  sh('pkill', '-x', app === 'Firefox' ? 'firefox' : app); await sleep(1500);
 }
 writeFileSync(out + '/result.json', JSON.stringify(results, null, 1));
 server.close(); server.closeAllConnections?.(); process.exit(0);

@@ -16,6 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: node test/real-macos/run.mjs out
+        env:
+          BROWSERS: Google Chrome,Firefox
+          PICTURES: 1
       - if: always()
         run: node test/real-macos/annotate.mjs "${{ matrix.os }}" out/summary.txt
       - if: always()
