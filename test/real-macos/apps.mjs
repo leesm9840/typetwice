@@ -12,23 +12,24 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const base = (n) => ['dist', 'build', 'public', '.'].map((c) => join(root, n, c)).find((d) => existsSync(join(d, 'index.html')));
 createServer((q, r) => {
   const n = q.headers.host.split('.')[0].replace(/--/g, '_'), dir = predicted[n] && base(n); let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
+  // *.localhost is a secure context, which some of the apps need.
   const f = dir && join(dir, p); if (!f || !existsSync(f) || !statSync(f).isFile()) { r.statusCode = 404; return r.end(); }
   r.setHeader('content-type', MIME[extname(f)] ?? 'application/octet-stream'); r.end(readFileSync(f));
 }).listen(8125, '127.0.0.1');
 
 say(sh('sw_vers', '-productVersion'), sh('uname', '-m')); enable(keys); await sleep(1500);
-const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--disable-gpu', '--use-mock-keychain', '--host-resolver-rules=MAP *.todo.test 127.0.0.1'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--disable-gpu', '--use-mock-keychain'] });
 say('Chrome', browser.version());
-const read = (page) => page.evaluate(() => ({ items: [...document.querySelectorAll('.todo-list li, #todo-list li')].map((e) => (e.querySelector('label') ?? e).textContent.trim()), left: (document.querySelector('.new-todo, #new-todo, input[placeholder*="needs to be done"]') ?? {}).value ?? null, log: window.__log }));
+const read = (page) => page.evaluate(() => ({ items: [...document.querySelectorAll('.todo-list li, #todo-list li, div#todo-list label')].map((e) => (e.querySelector('label') ?? e).textContent.trim()), left: (document.querySelector('.new-todo, #new-todo, input[placeholder*="needs to be done"]') ?? {}).value ?? null, log: window.__log }));
 const results = [];
 for (const lang of ['ko', 'ja']) for (const n of Object.keys(predicted)) {
   let R = null;
   for (let attempt = 0; attempt < 3 && !R?.typed; attempt++) {
     const context = await browser.newContext({ viewport: null }); const page = await context.newPage();
     try {
-      await context.route((u) => !u.hostname.endsWith('.todo.test'), (r) => r.abort());
+      await context.route((u) => !u.hostname.endsWith('.localhost'), (r) => r.abort());
       await page.addInitScript(() => { window.__log = []; for (const t of ['keydown', 'keypress', 'keyup', 'compositionstart', 'compositionend']) addEventListener(t, (e) => window.__log.push([t, e.key ?? '', e.keyCode ?? '', e.isComposing ?? '', e.data ?? '']), true); });
-      await page.goto(`http://${n.replace(/_/g, '--')}.todo.test:8125/`); await sleep(900);
+      await page.goto(`http://${n.replace(/_/g, '--')}.localhost:8125/`); await sleep(900);
       const field = page.locator('.new-todo, #new-todo, input[placeholder*="needs to be done"]').first();
       activate('Finder'); await sleep(250); keys('select', LANG[lang].source); activate('Google Chrome'); await page.bringToFront(); await sleep(350);
       await field.click(); await sleep(300);
