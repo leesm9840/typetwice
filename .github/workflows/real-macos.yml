@@ -1,0 +1,36 @@
+name: Apple input methods on a real Mac
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  events:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - run: node test/real-macos/run.mjs out
+      - if: always()
+        run: node test/real-macos/annotate.mjs "events ${{ matrix.os }}" out/summary.txt
+  apps:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: tastejs/todomvc
+          ref: ff43b02e59dfa604386bb382034b2cd07c2bcd8a
+          path: todomvc
+      - run: npm install --no-save playwright-core@1.63.0
+      - run: node test/real-macos/apps.mjs todomvc/examples out
+      - if: always()
+        run: node test/real-macos/annotate.mjs "apps ${{ matrix.os }}" out/apps.txt

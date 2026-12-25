@@ -66,11 +66,14 @@ We scanned 12,780 React sites written by 88 AI models ([a public dataset](https:
 - In a browser that replayed the macOS order of events, 583 of 589 unprotected `onKeyDown` handlers acted on an Enter that only confirmed a conversion. None of 24 `onKeyPress` handlers and none of 96 native forms did.
 - The snippet repaired 579 of 584 broken fields. The source fix repaired 204 of 207.
 
+On real Macs (macOS 15.8 and 26.7), typing through Apple's own Korean, Japanese and Chinese input methods produced the same order of events. In Chrome, 37 TodoMVC apps behaved as predicted in all 74 trials on each of two Macs. The test is in [test/real-macos](test/real-macos).
+
 In the browser we typed into each field with finished text and again through the replayed input method, and compared both with a page on which Enter was not pressed.
 
 ## Limits
 
-- The macOS order comes from Chromium's source code. It was not recorded on a Mac.
+- Chrome and Safari on a Mac are affected. Firefox on a Mac names the key `Process`, and Safari reports no composition for Korean, so those cases work.
+- Phones were not tested.
 - `scan` and `fix` follow functions within one file. A handler imported from another file is reported as unreadable, not as safe.
 - `scan` and `fix` look at handlers on the text field itself. A handler on a surrounding element or on `window` can react to the same Enter. `check` finds those, and the snippet covers them.
 - `check` tests fields that are visible after the page has loaded and after the clicks you give it.
