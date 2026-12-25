@@ -6,26 +6,33 @@ on:
 permissions:
   contents: read
 jobs:
-  type:
+  events:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-26-intel, macos-15, macos-15-intel]
+        os: [macos-26, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - run: node test/real-macos/run.mjs out
-        env:
-          BROWSERS: Google Chrome,Safari,Firefox
-          PICTURES: 1
       - if: always()
-        run: node test/real-macos/annotate.mjs "${{ matrix.os }}" out/summary.txt
-      - if: always()
-        uses: actions/upload-artifact@v4
+        run: node test/real-macos/annotate.mjs "events ${{ matrix.os }}" out/summary.txt
+  apps:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          name: ${{ matrix.os }}
-          path: |
-            out/result.json
-            out/summary.txt
-            out/*.png
+          repository: tastejs/todomvc
+          ref: ff43b02e59dfa604386bb382034b2cd07c2bcd8a
+          path: todomvc
+      - run: npm install --no-save playwright-core@1.63.0
+      - run: node test/real-macos/apps.mjs todomvc/examples out
+      - if: always()
+        run: node test/real-macos/annotate.mjs "apps ${{ matrix.os }}" out/apps.txt
